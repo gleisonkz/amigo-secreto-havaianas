@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'gleisonsubzerokz@gmail.com';
+    }
+    function sorteioFeito() {
+      return exists(/databases/$(database)/documents/config/sorteio)
+        && get(/databases/$(database)/documents/config/sorteio).data.concluido == true;
+    }
+
+    // Cadastros: qualquer um cria (uma vez por telefone), só o organizador lê
+    match /cadastros/{tel} {
+      allow create: if !sorteioFeito()
+        && request.resource.data.keys().hasOnly(['nome','telefone','calcado','desejo','criadoEm'])
+        && request.resource.data.telefone == tel
+        && tel.matches('^[0-9]{10,11}$')
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+        && request.resource.data.calcado is int
+        && request.resource.data.desejo is string && request.resource.data.desejo.size() <= 600;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Resultados: cada um abre só o seu pelo link secreto (não dá pra listar)
+    match /resultados/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow write, delete: if isAdmin();
+    }
+
+    match /config/{doc} {
+      allow get: if true;
+      allow write, delete: if isAdmin();
+    }
+  }
+}
