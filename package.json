@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test participantes.test.mjs imagem.test.mjs",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-amigo \"node --test regras.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-amigo \"node --test regras.test.mjs\"",
+    "dev": "firebase emulators:exec --only firestore,auth --project amigo-secreto-havaianas \"python -m http.server 8765 --bind 127.0.0.1\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

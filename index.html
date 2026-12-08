@@ -40,6 +40,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--sea);box-shadow:0 0 0
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chips span{background:#fef3f2;color:var(--err);border-radius:999px;padding:4px 10px;font-size:14px;font-weight:700}
 .chips.extra span{background:#f2f4f7;color:var(--ink)}
+.prev{display:block;max-width:100%;max-height:320px;border-radius:12px;margin-top:10px;border:1px solid var(--line)}
+.thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none}
 .acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .res dt{color:var(--muted);font-size:14px;margin-top:12px}
 .res dd{margin:2px 0 0;font-size:18px;font-weight:700;white-space:pre-wrap}
@@ -66,8 +68,22 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
   <p class="sub" id="subtitulo">Cadastre-se para participar do sorteio</p>
 </header>
 
+<section id="vEntrar" class="hide">
+  <div class="card">
+    <p style="margin-top:0">Entre com a sua conta Google para se cadastrar. Se já se cadastrou, entre também para editar ou colocar a foto da Havaianas que você quer.</p>
+    <button class="btn pri full" id="btnEntrar">Entrar com Google</button>
+    <div class="erro" id="eEntrar"></div>
+  </div>
+</section>
+
 <!-- CADASTRO -->
 <section id="vCadastro" class="hide">
+  <p class="t" style="text-align:center;margin:0"><span id="quem"></span> · <button class="link" id="btnSairUser" type="button">Trocar de conta</button></p>
+  <div class="card aviso" id="cVincular">
+    <p style="margin-top:0"><b>Já se cadastrou antes?</b> Digite o telefone que você usou que eu puxo o seu cadastro.</p>
+    <div style="display:flex;gap:8px"><input id="vTel" inputmode="numeric" placeholder="Ex.: 11987654321" maxlength="11"><button class="btn sec" id="btnVincular" type="button">Puxar</button></div>
+    <div class="erro" id="eVincular"></div>
+  </div>
   <form id="form" class="card" novalidate>
     <label for="nome">Nome e sobrenome</label>
     <input id="nome" autocomplete="name" placeholder="Ex.: Maria Silva" maxlength="80">
@@ -85,15 +101,21 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
     <textarea id="desejo" maxlength="600" placeholder="Ex.: Havaianas Slim, cor rosa, com strass na tira"></textarea>
     <div class="erro" id="eDesejo"></div>
 
-    <button class="btn pri full" type="submit">Enviar</button>
+    <label for="foto">Foto de referência <small>(opcional, ajuda muito quem te tirar)</small></label>
+    <input id="foto" type="file" accept="image/*">
+    <img id="fotoPrev" class="prev hide" alt="Foto de referência">
+    <button class="link hide" id="btnTirarFoto" type="button" style="margin-top:8px">Remover foto</button>
+    <div class="erro" id="eFoto"></div>
+
+    <button class="btn pri full" type="submit" id="btnEnviar">Enviar</button>
   </form>
 </section>
 
 <section id="vEnviado" class="hide">
   <div class="card ok">
-    <h2 style="margin-top:0">Cadastro enviado!</h2>
-    <p>Quando o sorteio for feito, você vai receber no WhatsApp um link com o nome de quem você tirou.</p>
-    <button class="link" id="btnOutro">Cadastrar outra pessoa neste aparelho</button>
+    <h2 style="margin-top:0">Cadastro salvo!</h2>
+    <p>Quando o sorteio for feito, você vai receber no WhatsApp um link com o nome de quem você tirou. Até lá, pode voltar aqui e editar quando quiser.</p>
+    <button class="link" id="btnOutro">Editar meu cadastro</button>
   </div>
 </section>
 
@@ -111,6 +133,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
       <dt>Número do calçado</dt><dd id="rCalc"></dd>
       <dt>O que a pessoa quer ganhar</dt><dd id="rDesejo"></dd>
     </dl>
+    <img id="rFoto" class="prev hide" alt="Foto de referência">
     <p class="sub" style="margin-top:16px">Guarde segredo! 🤫</p>
   </div>
 </section>
@@ -166,18 +189,24 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, getDoc, setDoc, getDocs, collection, onSnapshot, writeBatch, serverTimestamp }
+import { connectFirestoreEmulator, getFirestore, doc, getDoc, setDoc, updateDoc, getDocs, collection, query, where, limit, onSnapshot, writeBatch, serverTimestamp, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
+import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
 import { PARTICIPANTES, conferir } from "./participantes.js";
+import { reduzirFoto } from "./imagem.js";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
+// Rodando local (npm run dev) usa os emuladores, nunca o banco de verdade
+if (location.hostname === "127.0.0.1") {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8191);
+}
 const $ = id => document.getElementById(id);
-const views = ["vCadastro","vEnviado","vFechado","vResultado","vAdmin","vCarregando"];
+const views = ["vEntrar","vCadastro","vEnviado","vFechado","vResultado","vAdmin","vCarregando"];
 const show = v => views.forEach(x => $(x).classList.toggle("hide", x !== v));
 const BASE = location.origin + location.pathname;
 
@@ -196,7 +225,7 @@ function confirmar(titulo, texto, rotuloSim) {
 
 // ---------- Cadastro ----------
 const soDigitos = el => el.addEventListener("input", () => { el.value = el.value.replace(/\D/g, ""); });
-soDigitos($("tel")); soDigitos($("calc"));
+soDigitos($("tel")); soDigitos($("calc")); soDigitos($("vTel"));
 $("nome").addEventListener("input", e => { e.target.value = e.target.value.replace(/[^\p{L}\s]/gu, ""); });
 
 function validar() {
@@ -216,22 +245,70 @@ function validar() {
   return ok ? { nome, telefone: tel, calcado: +calc, desejo } : null;
 }
 
+let usuario = null, meuDoc = null, foto = null;
+const ehFoto = u => typeof u === "string" && u.startsWith("data:image/");
+
+function mostrarFoto() {
+  $("fotoPrev").classList.toggle("hide", !foto);
+  $("btnTirarFoto").classList.toggle("hide", !foto);
+  if (foto) $("fotoPrev").src = foto; else $("fotoPrev").removeAttribute("src");
+}
+$("foto").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  $("eFoto").textContent = "Preparando a foto…";
+  try { foto = await reduzirFoto(f); $("eFoto").textContent = ""; }
+  catch { $("eFoto").textContent = "Não consegui usar essa imagem. Tenta outra (print ou foto)."; }
+  mostrarFoto();
+});
+$("btnTirarFoto").onclick = () => { foto = null; mostrarFoto(); };
+
+function preencher(c) {
+  $("nome").value = (c.nome || "").replace(/[^\p{L}\s]/gu, "").trim();
+  $("tel").value = c.telefone || "";
+  $("tel").readOnly = !!meuDoc;
+  $("calc").value = c.calcado || "";
+  $("desejo").value = c.desejo || "";
+  foto = ehFoto(c.foto) ? c.foto : null; mostrarFoto();
+  $("cVincular").classList.toggle("hide", !!meuDoc);
+  $("btnEnviar").textContent = meuDoc ? "Salvar alterações" : "Enviar";
+}
+
+async function carregarMeu() {
+  const s = await getDocs(query(collection(db, "cadastros"), where("uid", "==", usuario.uid), limit(1)));
+  if (s.empty) { meuDoc = null; preencher({ nome: usuario.displayName }); }
+  else { meuDoc = s.docs[0].id; preencher(s.docs[0].data()); }
+  show("vCadastro");
+}
+
+$("btnVincular").onclick = async () => {
+  const tel = $("vTel").value;
+  if (!/^\d{10,11}$/.test(tel)) { $("eVincular").textContent = "Digite o DDD + número, só números."; return; }
+  $("eVincular").textContent = "";
+  try { await updateDoc(doc(db, "cadastros", tel), { uid: usuario.uid }); await carregarMeu(); }
+  catch { $("eVincular").textContent = "Não achei cadastro livre com esse telefone. Confere o número ou faça o cadastro abaixo."; }
+};
+
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
   const d = validar();
   if (!d) return;
   const resumo = document.createElement("div");
   resumo.className = "resumo";
-  resumo.textContent = `Nome: ${d.nome}\nTelefone: ${d.telefone}\nCalçado: ${d.calcado}\nDesejo: ${d.desejo}`;
-  if (!await confirmar("Tem certeza que quer enviar?", resumo, "Enviar")) return;
-  const btn = e.submitter; btn.disabled = true; btn.textContent = "Enviando…";
+  resumo.textContent = `Nome: ${d.nome}\nTelefone: ${d.telefone}\nCalçado: ${d.calcado}\nDesejo: ${d.desejo}\nFoto: ${foto ? "sim" : "não"}`;
+  if (!await confirmar(meuDoc ? "Salvar as alterações?" : "Tem certeza que quer enviar?", resumo, meuDoc ? "Salvar" : "Enviar")) return;
+  const btn = $("btnEnviar"); btn.disabled = true; btn.textContent = "Enviando…";
   try {
-    await setDoc(doc(db, "cadastros", d.telefone), { ...d, criadoEm: serverTimestamp() });
-    try { localStorage.setItem("asCadastrado", "1"); } catch {}
+    if (meuDoc) {
+      await updateDoc(doc(db, "cadastros", meuDoc), { ...d, uid: usuario.uid, foto: foto || deleteField(), atualizadoEm: serverTimestamp() });
+    } else {
+      await setDoc(doc(db, "cadastros", d.telefone), { ...d, uid: usuario.uid, ...(foto ? { foto } : {}), criadoEm: serverTimestamp() });
+      meuDoc = d.telefone; preencher({ ...d, foto });
+    }
     show("vEnviado");
   } catch (err) {
-    $("eDesejo").textContent = "Não foi possível enviar. Esse telefone já pode estar cadastrado, ou o sorteio já foi feito.";
-  } finally { btn.disabled = false; btn.textContent = "Enviar"; }
+    $("eDesejo").textContent = "Não foi possível salvar. Esse telefone pode já estar cadastrado por outra conta, ou o sorteio já foi feito.";
+  } finally { btn.disabled = false; btn.textContent = meuDoc ? "Salvar alterações" : "Enviar"; }
 });
 
 // ---------- Resultado ----------
@@ -245,6 +322,7 @@ async function abrirResultado(token) {
   $("rTel").textContent = r.telefone;
   $("rCalc").textContent = r.calcado;
   $("rDesejo").textContent = r.desejo;
+  if (ehFoto(r.foto)) { $("rFoto").src = r.foto; $("rFoto").classList.remove("hide"); }
   show("vResultado");
 }
 
@@ -258,7 +336,9 @@ function renderPainel() {
     const info = document.createElement("div");
     const n = document.createElement("div"); n.className = "n"; n.textContent = c.nome;
     const t = document.createElement("div"); t.className = "t"; t.textContent = c.telefone;
-    info.append(n, t); li.append(info);
+    info.append(n, t); info.style.flex = "1";
+    if (ehFoto(c.foto)) { const im = document.createElement("img"); im.className = "thumb"; im.src = c.foto; im.alt = ""; li.append(im); }
+    li.append(info);
     if (concluido && c.token) {
       const ac = document.createElement("div"); ac.className = "acoes";
       const link = `${BASE}?r=${c.token}`;
@@ -318,7 +398,7 @@ $("btnSortear").onclick = async () => {
     lista.forEach((quem, i) => {
       const tirou = lista[p[i]];
       const token = novoToken();
-      batch.set(doc(db, "resultados", token), { de: quem.nome, nome: tirou.nome, telefone: tirou.telefone, calcado: tirou.calcado, desejo: tirou.desejo });
+      batch.set(doc(db, "resultados", token), { de: quem.nome, nome: tirou.nome, telefone: tirou.telefone, calcado: tirou.calcado, desejo: tirou.desejo, ...(ehFoto(tirou.foto) ? { foto: tirou.foto } : {}) });
       batch.update(doc(db, "cadastros", quem.id), { token });
     });
     batch.set(doc(db, "config", "sorteio"), { concluido: true, em: serverTimestamp(), total: lista.length });
@@ -338,10 +418,13 @@ $("btnZerar").onclick = async () => {
   await batch.commit();
 };
 
-$("btnOutro").onclick = () => {
-  try { localStorage.removeItem("asCadastrado"); } catch {}
-  $("form").reset(); show("vCadastro");
-};
+$("btnOutro").onclick = () => show("vCadastro");
+$("btnSairUser").onclick = () => signOut(auth);
+// Popup pode ser bloqueado em navegador de celular; aí vai por redirecionamento
+$("btnEntrar").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => {
+  if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") return signInWithRedirect(auth, new GoogleAuthProvider());
+  if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") $("eEntrar").textContent = "Não deu pra entrar: " + e.message;
+});
 $("btnLogin").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => { $("eLogin").textContent = e.message; });
 $("btnSair").onclick = () => signOut(auth);
 
@@ -363,8 +446,12 @@ async function iniciar() {
   }
   const cfg = await getDoc(doc(db, "config", "sorteio")).catch(() => null);
   if (cfg && cfg.exists() && cfg.data().concluido) return show("vFechado");
-  let ja = false; try { ja = localStorage.getItem("asCadastrado") === "1"; } catch {}
-  show(ja ? "vEnviado" : "vCadastro");
+  onAuthStateChanged(auth, async u => {
+    usuario = u;
+    if (!u) { meuDoc = null; return show("vEntrar"); }
+    $("quem").textContent = `Entrou como ${u.email}`;
+    try { await carregarMeu(); } catch (e) { show("vEntrar"); $("eEntrar").textContent = "Erro ao carregar seu cadastro: " + e.message; }
+  });
 }
 window.addEventListener("hashchange", () => location.reload());
 iniciar();
