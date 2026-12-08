@@ -1,8 +1,8 @@
-// Membros do grupo "Geral" no WhatsApp (24), como aparecem lá
+// Membros do grupo "Geral" no WhatsApp (24); a "Linda" do grupo é a Amanda Souza
 export const PARTICIPANTES = [
   "Ademar Campos", "Caio", "Cristiane Marques", "Daniel Thomaz", "Daniela Thomaz",
   "Eduardo", "Gabriel", "Gleison", "Hugo Perecin", "João Lucas Gomes", "Kailany",
-  "Linda", "Luiz", "Matheus Rodrigues", "Melina Rodrigues", "Pablo", "Pedro",
+  "Amanda Souza", "Luiz", "Matheus Rodrigues", "Melina Rodrigues", "Pablo", "Pedro",
   "Rebeca Rodrigues", "Rubens Junior", "Samyra Ferrari", "Sophia Stephani",
   "Vitoria Sthefani", "Will", "William Fernandes"
 ];
