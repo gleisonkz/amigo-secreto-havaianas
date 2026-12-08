@@ -9,16 +9,25 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/config/sorteio)
         && get(/databases/$(database)/documents/config/sorteio).data.concluido == true;
     }
-
-    // Cadastros: qualquer um cria (uma vez por telefone), só o organizador lê
-    match /cadastros/{tel} {
-      allow create: if !sorteioFeito()
-        && request.resource.data.keys().hasOnly(['nome','telefone','calcado','desejo','criadoEm'])
-        && request.resource.data.telefone == tel
+    // Vale para o documento inteiro depois da escrita (no update, o que já existia + o que mudou)
+    function dadosValidos(tel) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['nome','telefone','calcado','desejo','criadoEm','atualizadoEm','uid','foto'])
+        && d.telefone == tel
         && tel.matches('^[0-9]{10,11}$')
-        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
-        && request.resource.data.calcado is int
-        && request.resource.data.desejo is string && request.resource.data.desejo.size() <= 600;
+        && d.nome is string && d.nome.size() <= 80
+        && d.calcado is int
+        && d.desejo is string && d.desejo.size() <= 600
+        && (!('foto' in d) || (d.foto is string && d.foto.size() <= 700000))
+        && d.uid == request.auth.uid;
+    }
+
+    // Cadastros: só com login Google. Cadastro antigo (sem uid) é puxado por quem souber o telefone dele.
+    match /cadastros/{tel} {
+      allow create: if request.auth != null && !sorteioFeito() && dadosValidos(tel);
+      allow update: if request.auth != null && !sorteioFeito() && dadosValidos(tel)
+        && (!('uid' in resource.data) || resource.data.uid == request.auth.uid);
+      allow get, list: if request.auth != null && resource.data.uid == request.auth.uid;
       allow read, update, delete: if isAdmin();
     }
 
