@@ -33,8 +33,8 @@ test("dois cadastros com o mesmo primeiro nome: o segundo vira extra", () => {
   assert.deepEqual(r.extras.map(c => c.nome), ["Ana Souza"]);
 });
 
-test("lista do grupo tem 24 pessoas e nenhum primeiro nome repetido", () => {
-  assert.equal(PARTICIPANTES.length, 24);
+test("lista do grupo tem 23 pessoas e nenhum primeiro nome repetido", () => {
+  assert.equal(PARTICIPANTES.length, 23);
   const primeiros = PARTICIPANTES.map(p => p.split(" ")[0].toLowerCase());
-  assert.equal(new Set(primeiros).size, 24);
+  assert.equal(new Set(primeiros).size, 23);
 });
