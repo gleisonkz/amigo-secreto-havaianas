@@ -87,7 +87,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
 
 <section id="vEntrar" class="hide">
   <div class="card">
-    <p style="margin-top:0">Entre com a sua conta Google para se cadastrar. Se já se cadastrou, entre também para editar ou colocar a foto da Havaianas que você quer.</p>
+    <p style="margin-top:0" id="entrarTxt">Entre com a sua conta Google para se cadastrar. Se já se cadastrou, entre também para editar ou colocar a foto da Havaianas que você quer.</p>
     <button class="btn pri full" id="btnEntrar">Entrar com Google</button>
     <div class="erro" id="eEntrar"></div>
   </div>
@@ -140,7 +140,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
 <section id="vEnviado" class="hide">
   <div class="card ok">
     <h2 style="margin-top:0">Cadastro salvo!</h2>
-    <p>Quando o sorteio for feito, você vai receber no WhatsApp um link com o nome de quem você tirou. Até lá, pode voltar aqui e editar quando quiser.</p>
+    <p>Quando o sorteio for feito, é só voltar aqui e entrar com esta mesma conta Google para ver quem você tirou. Até lá, pode editar quando quiser.</p>
     <button class="link" id="btnOutro">Editar meu cadastro</button>
   </div>
 </section>
@@ -189,7 +189,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
     </div>
     <div class="card ok hide" id="aConcluido">
       <h2 style="margin-top:0">Sorteio concluído ✓</h2>
-      <p style="margin-bottom:0">Envie para cada pessoa o link secreto dela pelos botões verdes na lista acima. A mensagem só tem o link, então ninguém vê o resultado de ninguém.</p>
+      <p>Mande o endereço do site no grupo: cada um entra com a conta Google do cadastro e vê só quem tirou.</p>
+      <div id="aSemContaBox"><p style="margin:0">Estes se cadastraram sem conta Google e precisam receber o link pelo botão verde na lista acima:</p><div class="chips" id="aSemConta"></div></div>
     </div>
     <p style="text-align:center;margin-top:24px">
       <button class="link" id="btnZerar">Apagar tudo e recomeçar (para testes)</button>
@@ -305,8 +306,10 @@ function preencher(c) {
   $("btnEnviar").textContent = meuDoc ? "Salvar alterações" : "Enviar";
 }
 
+const buscarMeu = () => getDocs(query(collection(db, "cadastros"), where("uid", "==", usuario.uid), limit(1)));
+
 async function carregarMeu() {
-  const s = await getDocs(query(collection(db, "cadastros"), where("uid", "==", usuario.uid), limit(1)));
+  const s = await buscarMeu();
   if (s.empty) { meuDoc = null; preencher({ nome: usuario.displayName }); }
   else { meuDoc = s.docs[0].id; preencher(s.docs[0].data()); }
   show("vCadastro");
@@ -343,6 +346,14 @@ $("form").addEventListener("submit", async e => {
 });
 
 // ---------- Resultado ----------
+async function abrirMeuResultado() {
+  const s = await buscarMeu();
+  const token = s.empty ? null : s.docs[0].data().token;
+  if (token) return abrirResultado(token);
+  $("vFechado").querySelector("p").textContent = "O sorteio já foi feito, mas não achei cadastro nesta conta Google. Se você usou outra conta, toque em Sair e entre com ela. Se não, peça o seu link ao organizador.";
+  show("vFechado");
+}
+
 async function abrirResultado(token) {
   $("subtitulo").textContent = "Seu resultado";
   const s = await getDoc(doc(db, "resultados", token)).catch(() => null);
@@ -353,7 +364,8 @@ async function abrirResultado(token) {
   $("rTel").textContent = r.telefone;
   $("rCalc").textContent = r.calcado;
   $("rDesejo").textContent = r.desejo;
-  if (ehFoto(r.foto)) { $("rFoto").src = r.foto; $("rFoto").classList.remove("hide"); }
+  $("rFoto").classList.toggle("hide", !ehFoto(r.foto));
+  if (ehFoto(r.foto)) $("rFoto").src = r.foto; else $("rFoto").removeAttribute("src");
   show("vResultado");
 }
 
@@ -393,6 +405,9 @@ function renderPainel() {
   $("aFaltamBox").classList.toggle("hide", !g.faltam.length);
   $("aExtras").replaceChildren(...g.extras.map(c => chip(c.nome)));
   $("aExtrasBox").classList.toggle("hide", !g.extras.length);
+  const semConta = cadastros.filter(c => !c.uid);
+  $("aSemConta").replaceChildren(...semConta.map(c => chip(c.nome)));
+  $("aSemContaBox").classList.toggle("hide", !semConta.length);
   $("aSortearBox").classList.toggle("hide", concluido);
   $("aConcluido").classList.toggle("hide", !concluido);
   $("btnSortear").disabled = cadastros.length < 3;
@@ -476,13 +491,14 @@ async function iniciar() {
     return;
   }
   const cfg = await getDoc(doc(db, "config", "sorteio")).catch(() => null);
-  if (cfg && cfg.exists() && cfg.data().concluido) return show("vFechado");
+  const sorteado = !!(cfg && cfg.exists() && cfg.data().concluido);
+  if (sorteado) $("entrarTxt").textContent = "O sorteio foi feito! 🎉 Entre com a mesma conta Google que você usou no cadastro para ver quem você tirou.";
   onAuthStateChanged(auth, async u => {
     usuario = u;
     $("conta").classList.toggle("hide", !u);
     if (!u) { meuDoc = null; return show("vEntrar"); }
     $("quem").textContent = `Entrou como ${u.email}`;
-    try { await carregarMeu(); } catch (e) { show("vEntrar"); $("eEntrar").textContent = "Erro ao carregar seu cadastro: " + e.message; }
+    try { await (sorteado ? abrirMeuResultado() : carregarMeu()); } catch (e) { show("vEntrar"); $("eEntrar").textContent = "Erro ao carregar seu cadastro: " + e.message; }
   });
 }
 window.addEventListener("hashchange", () => location.reload());
