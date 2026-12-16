@@ -1,8 +1,8 @@
-// Membros do grupo "Geral" no WhatsApp (23); nomes ajustados ao cadastro quando o apelido do grupo não batia (Linda = Amanda Souza, Kailany = Maria Kailany, Will = Wil Santos)
+// Membros do grupo "Geral" no WhatsApp (22); nomes ajustados ao cadastro quando o apelido do grupo não batia (Linda = Amanda Souza, Kailany = Maria Kailany, Will = Wil Santos)
 export const PARTICIPANTES = [
   "Ademar Campos", "Caio", "Daniel Thomaz", "Daniela Thomaz",
   "Eduardo", "Gabriel", "Gleison", "Hugo Perecin", "João Lucas Gomes", "Maria Kailany",
-  "Amanda Souza", "Luiz", "Matheus Rodrigues", "Melina Rodrigues", "Pablo", "Pedro",
+  "Amanda Souza", "Luiz", "Melina Rodrigues", "Pablo", "Pedro",
   "Rebeca Rodrigues", "Rubens Junior", "Samyra Ferrari", "Sophia Stephani",
   "Vitoria Sthefani", "Wil Santos", "William Fernandes"
 ];
